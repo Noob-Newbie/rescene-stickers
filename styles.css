@@ -159,9 +159,33 @@ input:focus-visible {
 .round:hover {
   background: #b91f55;
 }
+.grid-zoom {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  background: white;
+}
+.grid-zoom button {
+  width: 32px;
+  height: 32px;
+  font-size: 18px;
+  color: var(--pink);
+}
+.grid-zoom button:disabled {
+  color: #bdacb6;
+  cursor: default;
+}
+#zoom-reset {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
 .grid {
   display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--columns, 10), minmax(0, 1fr));
+  touch-action: pan-y;
+  overflow-anchor: none;
   column-gap: clamp(3px, 0.83vw, 16px);
   row-gap: clamp(9px, 1.45vw, 28px);
   padding-block: clamp(12px, 2vw, 36px) 44px;
@@ -378,6 +402,7 @@ dialog::backdrop {
     box-shadow: none;
   }
   .grid {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
     gap: 6px;
   }
   .wrap {

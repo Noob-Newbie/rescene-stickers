@@ -30,6 +30,102 @@ const stickers = cards.map((card) => card.querySelector(".sticker"));
 const buttons = cards.map((card) => card.querySelector(".own-toggle"));
 const filterButtons = [...document.querySelectorAll("[data-filter]")];
 
+// 사진 목록 확대 및 축소
+const defaultColumns = 10;
+const zoomIn = byId("zoom-in");
+const zoomOut = byId("zoom-out");
+const zoomReset = byId("zoom-reset");
+let columns = defaultColumns;
+let pinch = null;
+
+function cardAt(x, y) {
+  return document.elementFromPoint(x, y)?.closest(".sticker-card");
+}
+
+function setColumns(value, anchor) {
+  const next = Math.max(1, Math.min(defaultColumns, Math.round(value)));
+  if (next === columns) return;
+
+  // 행이 바뀌어도 기준 카드의 세로 위치를 유지한다.
+  const top = anchor?.getBoundingClientRect().top;
+  columns = next;
+  grid.style.setProperty("--columns", columns);
+  zoomReset.textContent = columns + "열";
+  zoomIn.disabled = columns === 1;
+  zoomOut.disabled = columns === defaultColumns;
+  if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - top);
+}
+
+function firstVisibleCard() {
+  const headerBottom = document.querySelector("header").getBoundingClientRect().bottom;
+  return cards.find((card) => !card.hidden && card.getBoundingClientRect().bottom > headerBottom);
+}
+
+zoomIn.onclick = () => setColumns(columns - 1, firstVisibleCard());
+zoomOut.onclick = () => setColumns(columns + 1, firstVisibleCard());
+zoomReset.onclick = () => setColumns(defaultColumns, firstVisibleCard());
+
+function distance(a, b) {
+  return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+}
+
+grid.addEventListener(
+  "touchstart",
+  (event) => {
+    pinch = null;
+    if (event.touches.length !== 2) return;
+    const [a, b] = event.touches;
+    if (!grid.contains(a.target) || !grid.contains(b.target)) return;
+    if (event.cancelable) event.preventDefault();
+    const center = cardAt((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+    pinch = {
+      anchor: center ?? a.target.closest(".sticker-card"),
+      distance: distance(a, b),
+      columns,
+    };
+  },
+  { passive: false },
+);
+
+grid.addEventListener(
+  "touchmove",
+  (event) => {
+    if (!pinch || event.touches.length !== 2) return;
+    if (event.cancelable) event.preventDefault();
+    const [a, b] = event.touches;
+    setColumns((pinch.columns * pinch.distance) / Math.max(1, distance(a, b)), pinch.anchor);
+  },
+  { passive: false },
+);
+
+grid.addEventListener("touchend", () => {
+  pinch = null;
+});
+grid.addEventListener("touchcancel", () => {
+  pinch = null;
+});
+
+// 트랙패드 핀치와 Ctrl + 휠은 목록 위에서만 처리한다.
+let wheelDelta = 0;
+let lastWheelTime = 0;
+grid.addEventListener(
+  "wheel",
+  (event) => {
+    if (!event.ctrlKey || !event.cancelable) return;
+    event.preventDefault();
+    if (event.timeStamp - lastWheelTime > 200) wheelDelta = 0;
+    lastWheelTime = event.timeStamp;
+    wheelDelta += event.deltaMode === 0 ? event.deltaY : event.deltaY * 40;
+    if (Math.abs(wheelDelta) < 30) return;
+    setColumns(
+      columns + Math.sign(wheelDelta),
+      event.target.closest(".sticker-card") ?? firstVisibleCard(),
+    );
+    wheelDelta = 0;
+  },
+  { passive: false },
+);
+
 // 확대 보기와 번호 이동
 
 const viewer = byId("viewer"),
