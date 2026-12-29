@@ -30,6 +30,35 @@ const stickers = cards.map((card) => card.querySelector(".sticker"));
 const buttons = cards.map((card) => card.querySelector(".own-toggle"));
 const filterButtons = [...document.querySelectorAll("[data-filter]")];
 
+// 상품별 스티커 번호는 양 끝을 모두 포함한다.
+const categories = [
+  { name: "전체", first: 1, last: cards.length },
+  { name: "호빵 3종", first: 1, last: 30 },
+  { name: "삼각김밥 6종", first: 31, last: 110 },
+  { name: "스낵 5종", first: 111, last: 190 },
+];
+let category = categories[0];
+
+function inCategory(n) {
+  return n >= category.first && n <= category.last;
+}
+
+const categoryButtons = categories.map((item) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = item.name;
+  const range = document.createElement("small");
+  range.textContent = `${item.first}~${item.last}번 (${item.last - item.first + 1}종)`;
+  button.append(range);
+  button.onclick = () => {
+    category = item;
+    paintCollection();
+    window.scrollTo(0, 0);
+  };
+  return button;
+});
+document.querySelector(".category-tabs").append(...categoryButtons);
+
 // 사진 목록 확대 및 축소
 const defaultColumns = 10;
 const zoomIn = byId("zoom-in");
@@ -134,7 +163,7 @@ const viewer = byId("viewer"),
 let index = 0,
   start = null;
 function display(i) {
-  index = (i + stickers.length) % stickers.length;
+  index = i < category.first - 1 ? category.last - 1 : i >= category.last ? category.first - 1 : i;
   const source = stickers[index].querySelector("img");
   large.src = source.src;
   large.alt = source.alt;
@@ -145,7 +174,10 @@ function selectSticker(i, reveal = false) {
   document.querySelector(".chosen")?.classList.remove("chosen");
   const target = stickers[i];
   if (cards[i].hidden) {
-    if (reveal) setFilter("all");
+    if (reveal) {
+      if (!inCategory(i + 1)) category = categories[0];
+      setFilter("all");
+    }
     else {
       focusActiveFilter();
       return;
@@ -271,10 +303,16 @@ function paintModal() {
   byId("modal-caption-text").textContent = stickers[index].querySelector(".sticker-caption").textContent;
 }
 function paintCollection() {
-  const count = owned.size,
-    pct = Math.round((count / stickers.length) * 1000) / 10;
+  const total = category.last - category.first + 1;
+  const count = [...owned].filter(inCategory).length;
+  const pct = Math.round((count / total) * 1000) / 10;
+  categoryButtons.forEach((button, i) => {
+    button.setAttribute("aria-pressed", String(categories[i] === category));
+  });
+  byId("category-total").textContent = total;
+  byId("collection-progress").max = total;
   byId("owned-count").textContent = count;
-  byId("missing-count").textContent = stickers.length - count;
+  byId("missing-count").textContent = total - count;
   byId("owned-percent").textContent = pct + "%";
   byId("collection-progress").value = count;
   let visible = 0;
@@ -286,7 +324,7 @@ function paintCollection() {
     button.setAttribute("aria-pressed", String(has));
     button.setAttribute("aria-label", label + "번 " + (has ? "보유 해제" : "보유 등록"));
     button.title = has ? "보유 해제" : "보유 등록";
-    card.hidden = filter === "owned" ? !has : filter === "missing" ? has : false;
+    card.hidden = !inCategory(i + 1) || (filter === "owned" && !has) || (filter === "missing" && has);
     if (!card.hidden) visible++;
   });
   filterButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filter === filter)));

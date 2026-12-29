@@ -514,6 +514,30 @@ progress::-moz-progress-bar {
   justify-content: flex-end;
   flex-wrap: wrap;
 }
+.category-tabs {
+  display: grid;
+  grid-template-columns: 0.65fr repeat(3, 1fr);
+  gap: clamp(3px, 1vw, 10px);
+  padding-bottom: 6px;
+}
+.category-tabs button {
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  padding: 6px 0;
+  font-size: clamp(11px, 2.9vw, 14px);
+  font-weight: 700;
+}
+.category-tabs small {
+  display: block;
+  font-size: clamp(9px, 2.4vw, 12px);
+  font-weight: 500;
+}
+.category-tabs button[aria-pressed="true"] {
+  background: var(--pink);
+  border-color: var(--pink);
+  color: white;
+}
 .filter-tabs {
   padding: 3px;
   border: 1px solid var(--edge);
@@ -728,6 +752,7 @@ dialog {
   }
 }
 @media print {
+  .category-tabs,
   .collection-bar,
   .collection-note,
   .own-toggle {
