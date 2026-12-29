@@ -159,9 +159,33 @@ input:focus-visible {
 .round:hover {
   background: #b91f55;
 }
+.grid-zoom {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  background: white;
+}
+.grid-zoom button {
+  width: 32px;
+  height: 32px;
+  font-size: 18px;
+  color: var(--pink);
+}
+.grid-zoom button:disabled {
+  color: #bdacb6;
+  cursor: default;
+}
+#zoom-reset {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
 .grid {
   display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--columns, 10), minmax(0, 1fr));
+  touch-action: pan-y;
+  overflow-anchor: none;
   column-gap: clamp(3px, 0.83vw, 16px);
   row-gap: clamp(9px, 1.45vw, 28px);
   padding-block: clamp(12px, 2vw, 36px) 44px;
@@ -378,6 +402,7 @@ dialog::backdrop {
     box-shadow: none;
   }
   .grid {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
     gap: 6px;
   }
   .wrap {
@@ -488,6 +513,57 @@ progress::-moz-progress-bar {
 .collection-actions {
   justify-content: flex-end;
   flex-wrap: wrap;
+}
+.category-tabs {
+  display: grid;
+  grid-template-columns: 0.65fr repeat(3, 1fr);
+  gap: clamp(3px, 1vw, 10px);
+  padding-bottom: 6px;
+}
+.member-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding-block: 3px 6px;
+}
+.member-tabs button {
+  flex: 1 0 auto;
+  white-space: nowrap;
+  padding: 6px 8px;
+  background: white;
+  color: #705367;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  font-size: clamp(12px, 1vw, 14px);
+  font-weight: 600;
+}
+@media (max-width: 540px) {
+  .member-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .member-tabs button {
+    padding: 4px 0;
+  }
+}
+.category-tabs button {
+  background: white;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  padding: 6px 0;
+  font-size: clamp(11px, 2.9vw, 14px);
+  font-weight: 700;
+}
+.category-tabs small {
+  display: block;
+  font-size: clamp(9px, 2.4vw, 12px);
+  font-weight: 500;
+}
+.member-tabs button[aria-pressed="true"],
+.category-tabs button[aria-pressed="true"] {
+  background: var(--pink);
+  border-color: var(--pink);
+  color: white;
 }
 .filter-tabs {
   padding: 3px;
@@ -703,6 +779,8 @@ dialog {
   }
 }
 @media print {
+  .category-tabs,
+  .member-tabs,
   .collection-bar,
   .collection-note,
   .own-toggle {

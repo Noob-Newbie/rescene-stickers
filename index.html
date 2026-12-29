@@ -79,12 +79,14 @@
         </div>
       </div>
 
+      <div class="category-tabs wrap" role="group" aria-label="상품별 스티커"></div>
+      <div class="member-tabs wrap" role="group" aria-label="멤버별 스티커"></div>
       <div class="collection-bar wrap" aria-label="도감 관리">
         <div class="collection-summary">
           <div class="collection-numbers">
             <span>
               <strong id="owned-count">0</strong>
-              / 190장 보유 ·
+              / <span id="category-total">190</span>장 보유 ·
               <span id="missing-count">190</span>
               장 미보유
             </span>
@@ -93,6 +95,18 @@
           <progress id="collection-progress" value="0" max="190" aria-label="스티커 수집률"></progress>
         </div>
         <div class="collection-actions">
+          <div class="grid-zoom" role="group" aria-label="사진 목록 크기">
+            <button id="zoom-out" type="button" aria-label="목록 축소" disabled>−</button>
+            <button
+              id="zoom-reset"
+              type="button"
+              title="처음 크기로 돌아가기"
+              aria-label="10열로 초기화"
+            >
+              10열
+            </button>
+            <button id="zoom-in" type="button" aria-label="목록 확대">+</button>
+          </div>
           <div class="filter-tabs" role="group" aria-label="도감 필터">
             <button type="button" data-filter="all" aria-pressed="true">전체</button>
             <button type="button" data-filter="owned" aria-pressed="false">보유</button>

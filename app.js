@@ -5,7 +5,7 @@ const template = byId("sticker-template");
 const grid = document.querySelector(".grid");
 const formatNumber = (n) => String(n).padStart(3, "0");
 
-function createCard(title, i) {
+function createCard({ title }, i) {
   const label = formatNumber(i + 1);
   const card = template.content.firstElementChild.cloneNode(true);
   const link = card.querySelector(".sticker");
@@ -24,11 +24,165 @@ function createCard(title, i) {
   return card;
 }
 
-const cards = stickerTitles.map(createCard);
+const cards = stickerData.map(createCard);
 grid.append(...cards);
 const stickers = cards.map((card) => card.querySelector(".sticker"));
 const buttons = cards.map((card) => card.querySelector(".own-toggle"));
 const filterButtons = [...document.querySelectorAll("[data-filter]")];
+
+// 상품별 스티커 번호는 양 끝을 모두 포함한다.
+const categories = [
+  { name: "전체", first: 1, last: cards.length },
+  { name: "호빵 3종", first: 1, last: 30 },
+  { name: "삼각김밥 6종", first: 31, last: 110 },
+  { name: "스낵 5종", first: 111, last: 190 },
+];
+let category = categories[0];
+
+function inCategory(n) {
+  return n >= category.first && n <= category.last;
+}
+
+const categoryButtons = categories.map((item) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = item.name;
+  const range = document.createElement("small");
+  range.textContent = `${item.first}~${item.last}번 (${item.last - item.first + 1}종)`;
+  button.append(range);
+  button.onclick = () => {
+    category = item;
+    paintCollection();
+    window.scrollTo(0, 0);
+  };
+  return button;
+});
+document.querySelector(".category-tabs").append(...categoryButtons);
+
+const memberFilters = ["전체", "원이", "리브", "미나미", "메이", "제나", "유닛·단체"];
+if (stickerData.some(needsReview)) memberFilters.push("확인 필요");
+let member = "전체";
+
+function needsReview({ members, incomplete }) {
+  return !members.length || incomplete === true;
+}
+
+function matchesMember(item) {
+  const { members } = item;
+  if (member === "전체") return true;
+  if (member === "유닛·단체") return members.length > 1;
+  if (member === "확인 필요") return needsReview(item);
+  return members.includes(member);
+}
+
+const memberButtons = memberFilters.map((name) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = name;
+  button.onclick = () => {
+    member = name;
+    paintCollection();
+    window.scrollTo(0, 0);
+  };
+  return button;
+});
+document.querySelector(".member-tabs").append(...memberButtons);
+
+// 사진 목록 확대 및 축소
+const defaultColumns = 10;
+const zoomIn = byId("zoom-in");
+const zoomOut = byId("zoom-out");
+const zoomReset = byId("zoom-reset");
+let columns = defaultColumns;
+let pinch = null;
+
+function cardAt(x, y) {
+  return document.elementFromPoint(x, y)?.closest(".sticker-card");
+}
+
+function setColumns(value, anchor) {
+  const next = Math.max(1, Math.min(defaultColumns, Math.round(value)));
+  if (next === columns) return;
+
+  // 행이 바뀌어도 기준 카드의 세로 위치를 유지한다.
+  const top = anchor?.getBoundingClientRect().top;
+  columns = next;
+  grid.style.setProperty("--columns", columns);
+  zoomReset.textContent = columns + "열";
+  zoomIn.disabled = columns === 1;
+  zoomOut.disabled = columns === defaultColumns;
+  if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - top);
+}
+
+function firstVisibleCard() {
+  const headerBottom = document.querySelector("header").getBoundingClientRect().bottom;
+  return cards.find((card) => !card.hidden && card.getBoundingClientRect().bottom > headerBottom);
+}
+
+zoomIn.onclick = () => setColumns(columns - 1, firstVisibleCard());
+zoomOut.onclick = () => setColumns(columns + 1, firstVisibleCard());
+zoomReset.onclick = () => setColumns(defaultColumns, firstVisibleCard());
+
+function distance(a, b) {
+  return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+}
+
+grid.addEventListener(
+  "touchstart",
+  (event) => {
+    pinch = null;
+    if (event.touches.length !== 2) return;
+    const [a, b] = event.touches;
+    if (!grid.contains(a.target) || !grid.contains(b.target)) return;
+    if (event.cancelable) event.preventDefault();
+    const center = cardAt((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+    pinch = {
+      anchor: center ?? a.target.closest(".sticker-card"),
+      distance: distance(a, b),
+      columns,
+    };
+  },
+  { passive: false },
+);
+
+grid.addEventListener(
+  "touchmove",
+  (event) => {
+    if (!pinch || event.touches.length !== 2) return;
+    if (event.cancelable) event.preventDefault();
+    const [a, b] = event.touches;
+    setColumns((pinch.columns * pinch.distance) / Math.max(1, distance(a, b)), pinch.anchor);
+  },
+  { passive: false },
+);
+
+grid.addEventListener("touchend", () => {
+  pinch = null;
+});
+grid.addEventListener("touchcancel", () => {
+  pinch = null;
+});
+
+// 트랙패드 핀치와 Ctrl + 휠은 목록 위에서만 처리한다.
+let wheelDelta = 0;
+let lastWheelTime = 0;
+grid.addEventListener(
+  "wheel",
+  (event) => {
+    if (!event.ctrlKey || !event.cancelable) return;
+    event.preventDefault();
+    if (event.timeStamp - lastWheelTime > 200) wheelDelta = 0;
+    lastWheelTime = event.timeStamp;
+    wheelDelta += event.deltaMode === 0 ? event.deltaY : event.deltaY * 40;
+    if (Math.abs(wheelDelta) < 30) return;
+    setColumns(
+      columns + Math.sign(wheelDelta),
+      event.target.closest(".sticker-card") ?? firstVisibleCard(),
+    );
+    wheelDelta = 0;
+  },
+  { passive: false },
+);
 
 // 확대 보기와 번호 이동
 
@@ -38,18 +192,29 @@ const viewer = byId("viewer"),
 let index = 0,
   start = null;
 function display(i) {
-  index = (i + stickers.length) % stickers.length;
+  index = i;
   const source = stickers[index].querySelector("img");
   large.src = source.src;
   large.alt = source.alt;
   byId("current").textContent = formatNumber(index + 1);
   paintModal();
 }
+// 확대 중 보유 상태를 변경해도 열었을 때의 목록 순서를 유지한다.
+let viewerItems = [];
+function moveViewer(step) {
+  const position = viewerItems.indexOf(index);
+  const length = viewerItems.length;
+  if (length) display(viewerItems[(position + step + length) % length]);
+}
 function selectSticker(i, reveal = false) {
   document.querySelector(".chosen")?.classList.remove("chosen");
   const target = stickers[i];
   if (cards[i].hidden) {
-    if (reveal) setFilter("all");
+    if (reveal) {
+      if (!inCategory(i + 1)) category = categories[0];
+      if (!matchesMember(stickerData[i])) member = "전체";
+      setFilter("all");
+    }
     else {
       focusActiveFilter();
       return;
@@ -67,12 +232,13 @@ stickers.forEach((a, i) =>
   a.addEventListener("click", (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !viewer.showModal) return;
     e.preventDefault();
+    viewerItems = cards.flatMap((card, n) => card.hidden ? [] : [n]);
     display(i);
     viewer.showModal();
   }),
 );
-byId("prev").onclick = () => display(index - 1);
-byId("next").onclick = () => display(index + 1);
+byId("prev").onclick = () => moveViewer(-1);
+byId("next").onclick = () => moveViewer(1);
 byId("close").onclick = () => viewer.close();
 viewer.addEventListener("click", (e) => {
   if (e.target === viewer) viewer.close();
@@ -84,7 +250,7 @@ viewer.addEventListener("close", () => {
 viewer.addEventListener("keydown", (e) => {
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     e.preventDefault();
-    display(index + (e.key === "ArrowLeft" ? -1 : 1));
+    moveViewer(e.key === "ArrowLeft" ? -1 : 1);
   }
 });
 large.addEventListener(
@@ -100,7 +266,7 @@ large.addEventListener(
     if (!start) return;
     const x = e.changedTouches[0].clientX - start.clientX,
       y = e.changedTouches[0].clientY - start.clientY;
-    if (Math.abs(x) > 45 && Math.abs(x) > Math.abs(y) * 1.4) display(index + (x < 0 ? 1 : -1));
+    if (Math.abs(x) > 45 && Math.abs(x) > Math.abs(y) * 1.4) moveViewer(x < 0 ? 1 : -1);
     start = null;
   },
   { passive: true },
@@ -175,10 +341,20 @@ function paintModal() {
   byId("modal-caption-text").textContent = stickers[index].querySelector(".sticker-caption").textContent;
 }
 function paintCollection() {
-  const count = owned.size,
-    pct = Math.round((count / stickers.length) * 1000) / 10;
+  const included = stickerData.map((item, i) => inCategory(i + 1) && matchesMember(item));
+  const total = included.filter(Boolean).length;
+  const count = [...owned].filter((n) => included[n - 1]).length;
+  const pct = total ? Math.round((count / total) * 1000) / 10 : 0;
+  memberButtons.forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.textContent === member));
+  });
+  categoryButtons.forEach((button, i) => {
+    button.setAttribute("aria-pressed", String(categories[i] === category));
+  });
+  byId("category-total").textContent = total;
+  byId("collection-progress").max = total || 1;
   byId("owned-count").textContent = count;
-  byId("missing-count").textContent = stickers.length - count;
+  byId("missing-count").textContent = total - count;
   byId("owned-percent").textContent = pct + "%";
   byId("collection-progress").value = count;
   let visible = 0;
@@ -190,14 +366,15 @@ function paintCollection() {
     button.setAttribute("aria-pressed", String(has));
     button.setAttribute("aria-label", label + "번 " + (has ? "보유 해제" : "보유 등록"));
     button.title = has ? "보유 해제" : "보유 등록";
-    card.hidden = filter === "owned" ? !has : filter === "missing" ? has : false;
+    card.hidden = !included[i] || (filter === "owned" && !has) || (filter === "missing" && has);
     if (!card.hidden) visible++;
   });
   filterButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filter === filter)));
   const empty = byId("empty-state");
   empty.hidden = visible !== 0;
-  empty.textContent =
-    filter === "owned"
+  empty.textContent = !total
+    ? "이 상품에 해당하는 스티커가 없어요."
+    : filter === "owned"
       ? "아직 보유한 스티커가 없어요. 체크 버튼을 눌러 등록해 보세요."
       : "모든 스티커를 모았어요!";
   paintModal();
